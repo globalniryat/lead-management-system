@@ -1,0 +1,83 @@
+# Render Blueprint: deploys the whole app (API + frontend) from this repository.
+# The MySQL-compatible database is external (TiDB Cloud Starter); see README.md "Deployment".
+# Values marked `sync: false` are asked for once, in the Render dashboard, when the Blueprint is created.
+
+services:
+  - type: web
+    name: lms-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: CI_ENVIRONMENT
+        value: production
+      - key: app_baseURL
+        sync: false # https://<this service>.onrender.com/
+      - key: database_default_hostname
+        sync: false
+      - key: database_default_port
+        value: "4000"
+      - key: database_default_database
+        sync: false
+      - key: database_default_username
+        sync: false
+      - key: database_default_password
+        sync: false
+      - key: database_default_encrypt
+        value: "true"
+      - key: jwt_secret
+        generateValue: true
+      - key: cors_allowedOrigins
+        sync: false # https://<the static site>.onrender.com (no trailing slash)
+      - key: app_proxyIPs
+        value: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+
+  - type: web
+    name: lms-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        sync: false # https://<lms-api>.onrender.com/api/v1
+      - key: VITE_APP_NAME
+        value: Lead Management System
+      - key: VITE_APP_SHORT_NAME
+        value: LMS
+      - key: VITE_COMPANY_NAME
+        value: Landmark Realty
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://*.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

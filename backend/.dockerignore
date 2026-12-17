@@ -1,0 +1,16 @@
+.git
+.env
+.env.example
+vendor
+tests
+build
+phpunit.dist.xml
+README.md
+writable/cache/*
+writable/logs/*
+writable/session/*
+writable/uploads/*
+writable/debugbar/*
+!writable/**/index.html
+Dockerfile
+.dockerignore
